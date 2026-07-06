@@ -1,90 +1,74 @@
 # risa's brain info dump
 
-A private, installable PWA for daily morning/evening mental health check-ins.
-Risa logs entries; parents get a read-only view they can export but not edit.
-Works offline — anything logged without signal is saved locally and pushed
-to the real database automatically once you're back online.
+A private, offline-first PWA for daily mental health tracking. Log your mood, sleep, emotions, and coping strategies each morning and evening. Your parents get read-only access — they can view your history and export data, but can't edit anything. Everything syncs to a database, and everything works offline.
 
-**Stack:** React + Vite (PWA) · Dexie/IndexedDB (offline queue) · Supabase
-(Postgres database, auth, and API) · Vercel (free hosting). No server to run
-or maintain yourself.
+## Why this exists
+
+Mental health tracking is useful for spotting patterns, but it only works if:
+1. You can log instantly, without fighting a connection
+2. You don't lose the data if your phone dies or your browser crashes
+3. The people supporting you can see how you're actually doing without needing access to edit (which feels like surveillance)
+4. It's private — just you and the people you trust
+
+This app does all of that.
+
+## How it works
+
+**The offline bit:** When you log an entry, it saves to your phone instantly using IndexedDB. The app quietly syncs it to the real database (Supabase) in the background whenever there's a connection. If you're offline for days, that's fine — everything stays on your phone until you're back online.
+
+**The access control:** You get an "owner" account (you log and edit). Your parents get "viewer" accounts (they see everything but can't change anything). This is enforced in the database itself, not just hidden buttons — so it actually holds.
+
+**The history:** Morning and evening logs are separate, so you can skip one without breaking the other. Each entry stores raw values (numbers, text, booleans) so you can build new charts or summaries later without changing how you log.
+
+## What you log
+
+**Morning:**
+- Sleep quality (1–10) and hours slept
+- Energy level (1–10)
+- Mood (0–20, where 10 is your baseline)
+- Primary and secondary emotions
+- To-do for the day
+
+**Evening:**
+- Medication taken (yes/no)
+- Short diary of the day
+- Mood and emotions (same as morning)
+- Intrusive thought severity (1–10)
+- Urges (yes/no) and description if yes
+- Coping strategies used
+- Exercise/movement (yes/no)
+- Any notable context (appointment, argument, good news)
+
+**What you see:**
+- A dashboard with today's entries at a glance
+- Line charts for mood, sleep quality, and intrusive thought severity over the last week/month
+- Flagged days (where you reported urges or high intrusive thought severity)
+- Full history you can export as CSV
+
+## The design
+
+Pink, soft, deliberately cute but still sleek. The app opens with an animated blob that shifts colour based on your latest mood — an at-a-glance feel before numbers. Everything's rounded, accessible, and works on mobile from the ground up.
+
+## Get it on your phone
+
+Once deployed, you can add it to your home screen:
+- **iPhone:** Open in Safari, tap Share, hit "Add to Home Screen"
+- **Android:** Open in Chrome, tap the menu (⋮), hit "Install app"
+
+It works like a proper app — opens full screen, has an icon, works offline.
+
+## Privacy
+
+All data stays in your Supabase project (you own it). The app never talks to any analytics, advertising, or third-party service. Your parents' access is read-only and enforced in the database layer. If you ever want to revoke someone's access, you just delete their account from Supabase.
+
+## Tech
+
+- **Frontend:** React + Vite (PWA with service worker)
+- **Offline:** Dexie.js (IndexedDB wrapper) with automatic background sync
+- **Backend:** Supabase (Postgres database + auth)
+- **Hosting:** Vercel (free, auto-deploys from GitHub)
+- **No server to run or maintain yourself**
 
 ---
 
-## 1. Create the database (Supabase — free)
-
-1. Go to [supabase.com](https://supabase.com), sign up, and create a new project.
-2. Once it's ready, open **SQL Editor** and paste in the contents of
-   `supabase/schema.sql` from this project, then run it. This creates the
-   `profiles`, `morning_entries`, and `evening_entries` tables with the
-   read/write rules already described (everyone signed in can read, only
-   the owner account can write).
-3. Go to **Authentication > Users** and add accounts manually (no public
-   sign-up in this app, on purpose):
-   - One for you — e.g. `risa@yourdomain.com`
-   - One for each parent
-4. Go to **Table Editor > profiles** and add one row per account you just
-   created, matching the `id` (copy it from the Users list) to a `role` of
-   `'owner'` (you) or `'viewer'` (parents), and a `display_name`.
-5. Go to **Settings > API** and copy your **Project URL** and **anon public
-   key** — you'll need these next.
-
-## 2. Configure the app
-
-```
-cp .env.example .env
-```
-
-Paste your Project URL and anon key into `.env`.
-
-## 3. Run it locally
-
-```
-npm install
-npm run dev
-```
-
-Open the printed local address. Sign in with the owner account to check
-logging works, and the viewer account to check the read-only view.
-
-## 4. Deploy (Vercel — free)
-
-1. Push this project to a GitHub repo.
-2. Go to [vercel.com](https://vercel.com), sign up, and import that repo.
-3. In the project's Vercel settings, add the same two environment variables
-   from your `.env` file (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
-4. Deploy. Vercel gives you a `https://your-app.vercel.app` address.
-
-## 5. Install it as an app
-
-Open the Vercel URL on your phone:
-- **iPhone (Safari):** Share button → "Add to Home Screen"
-- **Android (Chrome):** menu (⋮) → "Install app" / "Add to Home screen"
-
-Your parents do the same on their own phones, signed in with their viewer
-accounts.
-
----
-
-## How the offline sync works
-
-- Every entry is saved to your phone's local storage (IndexedDB) the moment
-  you hit save — this works with zero signal.
-- In the background, the app tries to push anything unsent to Supabase
-  whenever it detects a connection, and pulls the latest data back down.
-- Supabase/Postgres is the permanent record. The local copy is just a
-  waiting room for anything not yet synced, and a fallback so the app still
-  shows your history if opened offline.
-
-## Changing who can edit
-
-Only accounts marked `role = 'owner'` in the `profiles` table can write.
-This is enforced in the database itself (Row Level Security), not just
-hidden in the interface — so it holds even if someone pokes at the API
-directly.
-
-## Extending it later
-
-The `morning_entries` / `evening_entries` tables store raw values (numbers,
-booleans, plain text) rather than pre-computed scores, so you can add new
-charts or summaries later without touching how data is captured.
+Made for Risa and her parents. Adaptable if you want to fork it for yourself.
